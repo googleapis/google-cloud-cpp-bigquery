@@ -19,6 +19,7 @@
 bigquery_unified_client_unit_tests = [
     "client_test.cc",
     "connection_test.cc",
+    "internal/arrow_reader_test.cc",
     "internal/connection_impl_test.cc",
     "internal/default_options_test.cc",
     "internal/tracing_connection_test.cc",

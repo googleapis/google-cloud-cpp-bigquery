@@ -19,6 +19,7 @@
 #include <arrow/io/memory.h>
 #include <arrow/ipc/api.h>
 #include <arrow/status.h>
+#include <utility>
 
 namespace google::cloud::bigquery_unified_internal {
 GOOGLE_CLOUD_CPP_BIGQUERY_INLINE_NAMESPACE_BEGIN
@@ -28,8 +29,8 @@ StatusOr<std::pair<std::shared_ptr<arrow::Schema>,
 GetArrowSchema(
     ::google::cloud::bigquery::storage::v1::ArrowSchema const& schema_in) {
   std::shared_ptr<arrow::Buffer> buffer =
-      std::make_shared<arrow::Buffer>(schema_in.serialized_schema());
-  arrow::io::BufferReader buffer_reader(buffer);
+      arrow::Buffer::FromString(schema_in.serialized_schema());
+  arrow::io::BufferReader buffer_reader(std::move(buffer));
   auto dictionary = std::make_shared<arrow::ipc::DictionaryMemo>();
   auto result = arrow::ipc::ReadSchema(&buffer_reader, dictionary.get());
   if (!result.ok()) {
@@ -41,13 +42,12 @@ GetArrowSchema(
 }
 
 StatusOr<std::shared_ptr<arrow::RecordBatch>> GetArrowRecordBatch(
-    ::google::cloud::bigquery::storage::v1::ArrowRecordBatch const&
-        record_batch_in,
-    std::shared_ptr<arrow::Schema> schema,
+    ::google::cloud::bigquery::storage::v1::ArrowRecordBatch record_batch_in,
+    std::shared_ptr<arrow::Schema> const& schema,
     std::shared_ptr<arrow::ipc::DictionaryMemo> const& dictionary) {
-  std::shared_ptr<arrow::Buffer> buffer = std::make_shared<arrow::Buffer>(
-      record_batch_in.serialized_record_batch());
-  arrow::io::BufferReader buffer_reader(buffer);
+  std::shared_ptr<arrow::Buffer> buffer = arrow::Buffer::FromString(
+      std::move(*record_batch_in.mutable_serialized_record_batch()));
+  arrow::io::BufferReader buffer_reader(std::move(buffer));
   arrow::ipc::IpcReadOptions read_options;
   auto result = arrow::ipc::ReadRecordBatch(schema, dictionary.get(),
                                             read_options, &buffer_reader);
@@ -66,7 +66,7 @@ ArrowRecordBatchReader::ArrowRecordBatchReader(
         google::cloud::bigquery::storage::v1::ReadRowsResponse>>(
         google::cloud::bigquery::storage::v1::ReadRowsRequest const&)>
         factory)
-    : stream_name_(stream_name),
+    : stream_name_(std::move(stream_name)),
       schema_(std::move(schema)),
       dictionary_(std::move(dictionary)),
       factory_(std::move(factory)) {}
@@ -91,15 +91,14 @@ ArrowRecordBatchReader::operator()(Options const&) {
     return Status{};
   }
 
-  StatusOr<google::cloud::bigquery::storage::v1::ReadRowsResponse> e = *iter_;
-  if (!e) return std::move(e).status();
-  current_rows_ = *std::move(e);
+  StatusOr<google::cloud::bigquery::storage::v1::ReadRowsResponse>& e = *iter_;
+  if (!e) return e.status();
 
   StatusOr<std::shared_ptr<arrow::RecordBatch>> record_batch =
-      GetArrowRecordBatch(current_rows_.arrow_record_batch(), schema_,
+      GetArrowRecordBatch(std::move(*e->mutable_arrow_record_batch()), schema_,
                           dictionary_);
   if (!record_batch) return std::move(record_batch).status();
-  return *record_batch;
+  return *std::move(record_batch);
 }
 
 GOOGLE_CLOUD_CPP_BIGQUERY_INLINE_NAMESPACE_END

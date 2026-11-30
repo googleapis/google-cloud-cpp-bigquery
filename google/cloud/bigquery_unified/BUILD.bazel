@@ -99,5 +99,6 @@ cc_library(
         ":google_cloud_cpp_bigquery_bigquery_unified_mocks",
         "//google/cloud/bigquery_unified/testing_util:google_cloud_cpp_bigquery_bigquery_unified_testing_private",
         "@com_google_googletest//:gtest_main",
+        "@libarrow",
     ],
 ) for test in bigquery_unified_client_unit_tests]

@@ -258,6 +258,7 @@ function (bigquery_unified_client_define_tests)
         # cmake-format: sort
         client_test.cc
         connection_test.cc
+        internal/arrow_reader_test.cc
         internal/connection_impl_test.cc
         internal/default_options_test.cc
         internal/tracing_connection_test.cc
