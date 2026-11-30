@@ -51,6 +51,9 @@ StreamRange<T> MakeStreamRange(std::vector<T> values,
     if (it == v.end()) return s;
     return *it++;
   };
+  // False positive: clang-analyzer cannot track the type-erased functor
+  // destruction inside libstdc++'s std::function used by
+  // internal::MakeStreamRange.
   // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
   return internal::MakeStreamRange<T>(std::move(reader));
 }

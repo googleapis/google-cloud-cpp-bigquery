@@ -291,6 +291,55 @@ TEST(ArrowReaderTest, PropagatesRecordBatchParseError) {
   EXPECT_THAT(*it, StatusIs(StatusCode::kInternal));
 }
 
+TEST(ArrowReaderTest, EmptyStreamYieldsNoBatches) {
+  auto schema = MakeTestSchema();
+  auto dictionary = std::make_shared<arrow::ipc::DictionaryMemo>();
+
+  auto factory = [](google::cloud::bigquery::storage::v1::ReadRowsRequest const&
+                        request) {
+    EXPECT_THAT(request.read_stream(), Eq("projects/p/streams/s"));
+    return std::make_shared<
+        StreamRange<google::cloud::bigquery::storage::v1::ReadRowsResponse>>(
+        bigquery_unified_mocks::MakeStreamRange<
+            google::cloud::bigquery::storage::v1::ReadRowsResponse>({}));
+  };
+
+  auto range = google::cloud::internal::MakeStreamRange<
+      std::shared_ptr<arrow::RecordBatch>>(
+      google::cloud::internal::MakeImmutableOptions(Options{}),
+      ArrowRecordBatchReader("projects/p/streams/s", schema, dictionary,
+                             std::move(factory)));
+
+  EXPECT_EQ(range.begin(), range.end());
+}
+
+TEST(ArrowReaderTest, PropagatesImmediateStreamError) {
+  auto schema = MakeTestSchema();
+  auto dictionary = std::make_shared<arrow::ipc::DictionaryMemo>();
+
+  auto factory = [](google::cloud::bigquery::storage::v1::ReadRowsRequest const&
+                        request) {
+    EXPECT_THAT(request.read_stream(), Eq("projects/p/streams/s"));
+    return std::make_shared<
+        StreamRange<google::cloud::bigquery::storage::v1::ReadRowsResponse>>(
+        bigquery_unified_mocks::MakeStreamRange<
+            google::cloud::bigquery::storage::v1::ReadRowsResponse>(
+            {}, Status(StatusCode::kPermissionDenied, "denied")));
+  };
+
+  auto range = google::cloud::internal::MakeStreamRange<
+      std::shared_ptr<arrow::RecordBatch>>(
+      google::cloud::internal::MakeImmutableOptions(Options{}),
+      ArrowRecordBatchReader("projects/p/streams/s", schema, dictionary,
+                             std::move(factory)));
+
+  auto it = range.begin();
+  ASSERT_NE(it, range.end());
+  EXPECT_THAT(*it, StatusIs(StatusCode::kPermissionDenied));
+  ++it;
+  EXPECT_EQ(it, range.end());
+}
+
 }  // namespace
 GOOGLE_CLOUD_CPP_BIGQUERY_INLINE_NAMESPACE_END
 }  // namespace google::cloud::bigquery_unified_internal
