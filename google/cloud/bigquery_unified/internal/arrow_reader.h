@@ -31,9 +31,8 @@ GetArrowSchema(
     ::google::cloud::bigquery::storage::v1::ArrowSchema const& schema_in);
 
 StatusOr<std::shared_ptr<arrow::RecordBatch>> GetArrowRecordBatch(
-    ::google::cloud::bigquery::storage::v1::ArrowRecordBatch const&
-        record_batch_in,
-    std::shared_ptr<arrow::Schema> schema,
+    ::google::cloud::bigquery::storage::v1::ArrowRecordBatch record_batch_in,
+    std::shared_ptr<arrow::Schema> const& schema,
     std::shared_ptr<arrow::ipc::DictionaryMemo> const& dictionary);
 
 class ArrowRecordBatchReader {
@@ -64,7 +63,6 @@ class ArrowRecordBatchReader {
       read_rows_stream_;
   google::cloud::StreamRange<
       google::cloud::bigquery::storage::v1::ReadRowsResponse>::iterator iter_;
-  google::cloud::bigquery::storage::v1::ReadRowsResponse current_rows_;
 };
 
 GOOGLE_CLOUD_CPP_BIGQUERY_INLINE_NAMESPACE_END

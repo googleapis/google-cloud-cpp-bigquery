@@ -51,6 +51,7 @@ StreamRange<T> MakeStreamRange(std::vector<T> values,
     if (it == v.end()) return s;
     return *it++;
   };
+  // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
   return internal::MakeStreamRange<T>(std::move(reader));
 }
 
